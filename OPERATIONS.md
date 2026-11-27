@@ -172,6 +172,36 @@ the server so they cannot disagree.
 - **Tag and city pages only exist where there is content.** Deliberate. A page
   promising pastries and listing none is worse than no page.
 
+## The image budget, and why it keeps coming back
+
+Image Optimization Transformations is the allowance this project has come
+closest to twice, and both times the cause was growth rather than a fault.
+
+**Every width is a separate billed resize of every photo.** The bill is
+therefore photos x widths, and the photo count only goes up: 906 at the last
+count, 515 gallery and 391 menu, averaging 6.4 gallery photos a listing.
+
+What is in place:
+
+- **Four widths, not seven** (`next.config.ts`). 64 for the header logo, 256
+  for the collection mosaic, 640 for cards and phones, 1080 for a photo on a
+  desktop. Nothing on the site ever asked for 828, and only the lightbox asked
+  for 1920.
+- **The lightbox asks for the same width as the slider.** It used to ask for
+  `100vw`, a different width, so opening a photo full-screen resized it a
+  second time -- doubling the cost of the most-looked-at pictures.
+- **Menu photos are not resized at all** (`unoptimized` on their slider). They
+  are 43% of all the pictures here, almost nobody opens them, and when somebody
+  does they are reading small print, which is the one case where the original
+  beats a resized copy.
+- **Resized copies are kept for a year** (`minimumCacheTTL`), safe because an
+  uploaded photo gets a random filename, so a replacement is a new address.
+
+If it climbs again, in order: check whether the gallery is growing past six or
+seven photos a listing (the cover and two or three good ones do the work of
+twelve), then consider serving gallery photos unoptimized too. Do not raise the
+width list back up.
+
 ## Parked, in rough order of value
 
 Not urgent, not forgotten.

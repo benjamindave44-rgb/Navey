@@ -370,6 +370,10 @@ export default async function SpotDetailPage({
                       /* One at a time: a menu is text, unreadable as a
                          thumbnail in a three-column grid on a phone. */
                       <PhotoSlider
+                        // Straight from storage, not resized. See the prop's
+                        // comment: menus are nearly half the pictures on this
+                        // site and among the least looked at.
+                        unoptimized
                         photos={menuImages}
                         name={`${spot.name} menu`}
                         aspect="aspect-[3/4] sm:aspect-[4/3]"

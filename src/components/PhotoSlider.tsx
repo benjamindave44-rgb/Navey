@@ -18,12 +18,24 @@ export function PhotoSlider({
   aspect = "aspect-[4/3]",
   emptyIcon = "☕",
   priority = false,
+  unoptimized = false,
 }: {
   photos: { id: string; url: string }[];
   name: string;
   aspect?: string;
   emptyIcon?: string;
   priority?: boolean;
+  /**
+   * Serve these straight from storage instead of resizing them.
+   *
+   * Every width Next resizes an image to is a separate billed
+   * transformation, and the allowance is per month, not per image. Menu
+   * photos are 391 of the 906 pictures on this site -- forty-three per cent
+   * of the bill -- for something almost nobody opens, and when they do they
+   * want to read small print, which is the one case where the original beats
+   * a resized copy.
+   */
+  unoptimized?: boolean;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
@@ -72,6 +84,7 @@ export function PhotoSlider({
               fill
               sizes="(max-width: 768px) 100vw, 60vw"
               priority={priority && position === 0}
+              unoptimized={unoptimized}
               className="object-cover"
             />
           </button>

@@ -36,8 +36,25 @@ const nextConfig: NextConfig = {
      * occasionally gets a slightly wider image than it strictly needs, which
      * is a few kilobytes and invisible.
      */
-    deviceSizes: [640, 828, 1080, 1920],
-    imageSizes: [64, 128, 256],
+    /**
+     * Trimmed again, from seven widths to four.
+     *
+     * Every width is a separate billed resize of every photo, and the photo
+     * count has grown from a few dozen to 906 -- so the ceiling moved from
+     * "comfortable" to "most of the monthly allowance" without anything
+     * changing in the code.
+     *
+     * What is actually asked for: 64 for the header logo, 256 for the
+     * collection mosaic, 640 for every card and every phone, 1080 for a photo
+     * on a desktop. 828 was never picked by any `sizes` on this site, and 1920
+     * only by the lightbox, which now asks for the same width as the slider so
+     * it reuses that resize instead of making a second one.
+     *
+     * The cost is a slightly soft photo on a very large monitor. The benefit
+     * is roughly half the transformations, on a plan that has run out once.
+     */
+    deviceSizes: [640, 1080],
+    imageSizes: [64, 256],
 
     remotePatterns: supabaseHost
       ? [

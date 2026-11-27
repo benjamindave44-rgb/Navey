@@ -98,7 +98,15 @@ export function PhotoLightbox({
               src={photo.url}
               alt={`${name} — photo ${position + 1} of ${photos.length}`}
               fill
-              sizes="100vw"
+              // Deliberately the same widths PhotoSlider asks for, not
+              // "100vw". A different width is a different billed
+              // transformation, so asking for a bigger one here meant every
+              // photo somebody opened full-screen was resized a second time,
+              // doubling the cost of the most-looked-at pictures on the site.
+              // Reusing the slider's width costs a little sharpness on a large
+              // monitor and nothing at all on a phone, which is where these
+              // are opened.
+              sizes="(max-width: 768px) 100vw, 60vw"
               // contain, not cover: this view exists to show the whole photo.
               className="object-contain"
             />
