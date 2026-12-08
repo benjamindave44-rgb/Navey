@@ -172,39 +172,68 @@ the server so they cannot disagree.
 - **Tag and city pages only exist where there is content.** Deliberate. A page
   promising pastries and listing none is worse than no page.
 
-## The image budget, and why it keeps coming back
+## The image budget — it took the site down once
 
-Image Optimization Transformations is the allowance this project has come
-closest to twice, and both times the cause was growth rather than a fault.
+**8 December 2026: every page on navey.co returned `402 DEPLOYMENT_DISABLED`.**
+The host had switched the whole project off for exhausting the free plan's
+monthly image-resize allowance. Not a fault, not an attack, nothing to repair:
+the site was turned off, and on the free plan it stays off until the cycle
+resets. The database was untouched throughout.
 
-**Every width is a separate billed resize of every photo.** The bill is
-therefore photos x widths, and the photo count only goes up: 906 at the last
-count, 515 gallery and 391 menu, averaging 6.4 gallery photos a listing.
+**Every width is a separate billed resize of every photo.** The bill is photos
+x widths, and the allowance is 5,000 a month. With 913 photos (521 gallery, 392
+menu) the site could not show its own pictures *once* at seven widths -- 6,391
+-- without going over. It was over budget by design and nobody had done the
+multiplication. Cutting to four widths on 27 November was real but arrived with
+the month mostly spent.
 
-What is in place:
+### The policy now: the host resizes covers, and nothing else
 
-- **Four widths, not seven** (`next.config.ts`). 64 for the header logo, 256
-  for the collection mosaic, 640 for cards and phones, 1080 for a photo on a
-  desktop. Nothing on the site ever asked for 828, and only the lightbox asked
-  for 1920.
-- **The lightbox asks for the same width as the slider.** It used to ask for
-  `100vw`, a different width, so opening a photo full-screen resized it a
-  second time -- doubling the cost of the most-looked-at pictures.
-- **Menu photos are not resized at all** (`unoptimized` on their slider). They
-  are 43% of all the pictures here, almost nobody opens them, and when somebody
-  does they are reading small print, which is the one case where the original
-  beats a resized copy.
+- **Photos inside a listing are never resized** -- galleries and menus alike,
+  all 913 of them. They come straight from Supabase's CDN, which costs nothing
+  here. `unoptimized` on the slider, the fullscreen viewer, and the listing
+  page that renders them.
+- **Cover thumbnails are still resized**, because they appear on the homepage,
+  city, tag, area and Explore pages -- the pages crawlers walk hardest, where a
+  grid of twenty 264 KB originals would be brutal. That is roughly one cover
+  per listing: about 300 resizes a month against an allowance of 5,000.
+- **The bill now grows with the number of places, not the number of pictures.**
+  Thousands of listings before this is a problem again. Previously, fifty more
+  photos could do it.
 - **Resized copies are kept for a year** (`minimumCacheTTL`), safe because an
   uploaded photo gets a random filename, so a replacement is a new address.
 
-If it climbs again, in order: check whether the gallery is growing past six or
-seven photos a listing (the cover and two or three good ones do the work of
-twelve), then consider serving gallery photos unoptimized too. Do not raise the
-width list back up.
+The price paid is weight: these originals average 264 KB against perhaps 60 KB
+resized. It is paid on a listing page somebody chose to open, not on the index
+pages a crawler walks. **Shrinking the stored photos removes that price
+entirely** -- see Parked.
+
+`scripts/image-cost.test.mts` guards all of this, and runs in `npm test`. It
+asserts through Next's own URL builder that `unoptimized` really does bypass
+the resizer, and that the setting is passed down the whole three-link chain
+(listing page -> slider -> fullscreen viewer). The fullscreen viewer was the
+link that silently did not carry it, so the most-looked-at pictures on the site
+were billed anyway. A prop quietly not passed on is invisible in review and
+catastrophic in production.
+
+**Do not raise the width list back up, and do not re-enable resizing for
+listing photos.** If the bill climbs anyway it is the covers, which means
+Navey has grown a lot -- check the listing count before changing anything.
 
 ## Parked, in rough order of value
 
 Not urgent, not forgotten.
+
+0. **Shrink the stored photos themselves.** The one piece of work that makes
+   listing pages fast again without putting a single resize back on the bill.
+   Two halves: resize in the browser before upload (canvas, no new dependency,
+   no server CPU — which is also metered), and a one-off pass over the 913
+   photos already in storage. 253 MB at 264 KB average becomes perhaps 60 MB at
+   a 1,200px cap. The backfill cannot run from a cloud session (Supabase
+   Storage is not reachable from the sandbox), so run it as a hand-dispatched
+   GitHub Actions job with the service key in repository secrets. **Write
+   resized copies to new filenames and repoint `spot_photos.url`; do not
+   overwrite the originals** until the new ones have been seen working.
 
 1. **Google Search Console** — half done. The verification meta tag is wired up
    and reads `GOOGLE_SITE_VERIFICATION` from the environment, so the token can
