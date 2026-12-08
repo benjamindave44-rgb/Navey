@@ -242,6 +242,25 @@ catastrophic in production.
 listing photos.** If the bill climbs anyway it is the covers, which means
 Navey has grown a lot -- check the listing count before changing anything.
 
+## The standing preview page (docs/index.html)
+
+While navey.co was switched off, the link in the @navey.ph Instagram bio
+pointed at an error page. `docs/index.html` is what it points at instead: one
+self-contained HTML file with all 82 listings, a search box, city filters and
+a Directions link per spot. GitHub Pages serves it free from `main` / `docs`,
+so it cannot run out of anything and cannot take anything else down with it.
+Photos load straight from Supabase's CDN, which is not the account that ran
+out.
+
+Rebuild it with `node scripts/make-preview.mjs`. The listings are a snapshot
+in `scripts/preview-data.json`, not a live read, because a static page has
+nowhere to read from -- so it goes stale unless re-snapshotted.
+
+**Switch the Instagram bio back to navey.co once the site is up**, and keep
+this page as the thing to point at the next time anything goes wrong. It is
+also worth keeping for what it proves: the whole directory is 125 KB of static
+HTML. Nothing about showing 82 coffee shops requires a server.
+
 ## Parked, in rough order of value
 
 Not urgent, not forgotten.
