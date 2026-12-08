@@ -49,10 +49,24 @@ async function get(url) {
       headers: { "User-Agent": "navey-smoke" },
       redirect: "follow",
     });
-    return { status: response.status, body: await response.text() };
+    return {
+      status: response.status,
+      body: await response.text(),
+      // The host names its own faults in this header, and that name is the
+      // whole diagnosis: DEPLOYMENT_DISABLED means the plan's allowance ran
+      // out, FUNCTION_INVOCATION_FAILED means our code threw, and a missing
+      // header means the request reached the app at all. A bare status number
+      // sent us guessing twice; it should never have been reported alone.
+      hostError: response.headers.get("x-vercel-error") ?? "",
+    };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Reads as "returned 402 (DEPLOYMENT_DISABLED)", or just "returned 500". */
+function why(status, hostError) {
+  return hostError ? `${status} (${hostError})` : `${status}`;
 }
 
 /**
@@ -101,7 +115,9 @@ async function run() {
   try {
     const response = await get(`${BASE}/sitemap.xml`);
     if (response.status !== 200) {
-      failures.push(`Sitemap (/sitemap.xml) returned ${response.status}`);
+      failures.push(
+        `Sitemap (/sitemap.xml) returned ${why(response.status, response.hostError)}`
+      );
     } else if (!response.body.includes("<urlset")) {
       failures.push("Sitemap (/sitemap.xml) loaded but is missing: <urlset");
     } else {
@@ -121,7 +137,7 @@ async function run() {
   for (const check of checks) {
     const url = `${BASE}${check.path}`;
     try {
-      const { status, body } = await get(url);
+      const { status, body, hostError } = await get(url);
 
       if (status !== 200) {
         if (check.tolerate?.includes(status)) {
@@ -130,7 +146,7 @@ async function run() {
           );
           continue;
         }
-        failures.push(`${check.name} (${check.path}) returned ${status}`);
+        failures.push(`${check.name} (${check.path}) returned ${why(status, hostError)}`);
         continue;
       }
 
