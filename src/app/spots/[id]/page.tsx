@@ -292,6 +292,9 @@ export default async function SpotDetailPage({
               name={spot.name}
               aspect="aspect-[4/3] md:aspect-[16/9]"
               priority
+              // Straight from storage. These 521 gallery photos were the
+              // largest share of the resize bill that took the site down.
+              unoptimized
             />
           </div>
 

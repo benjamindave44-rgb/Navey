@@ -28,12 +28,21 @@ export function PhotoSlider({
   /**
    * Serve these straight from storage instead of resizing them.
    *
-   * Every width Next resizes an image to is a separate billed
-   * transformation, and the allowance is per month, not per image. Menu
-   * photos are 391 of the 906 pictures on this site -- forty-three per cent
-   * of the bill -- for something almost nobody opens, and when they do they
-   * want to read small print, which is the one case where the original beats
-   * a resized copy.
+   * Every width Next resizes an image to is a separate billed transformation,
+   * and the allowance is per month, not per image. On 8 December the whole
+   * site was switched off mid-month for exhausting it, so the policy is now
+   * the blunt one: the host resizes cover thumbnails and nothing else.
+   *
+   * The 913 photos inside listings -- galleries and menus alike -- come
+   * straight from Supabase's CDN, which costs nothing here and has room to
+   * spare. That leaves roughly one cover per listing to resize, so the bill
+   * grows with the number of places on Navey rather than the number of
+   * pictures, and will not reach the ceiling until there are thousands.
+   *
+   * The price is weight: these originals average 264 KB against maybe 60 KB
+   * resized. It is paid on a listing page, which somebody chose to open,
+   * rather than on the index pages a crawler walks -- and it is the price of
+   * the site being up at all.
    */
   unoptimized?: boolean;
 }) {
@@ -141,6 +150,7 @@ export function PhotoSlider({
           name={name}
           startIndex={lightboxAt}
           onClose={() => setLightboxAt(null)}
+          unoptimized={unoptimized}
         />
       )}
     </div>

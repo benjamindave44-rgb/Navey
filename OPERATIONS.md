@@ -172,39 +172,109 @@ the server so they cannot disagree.
 - **Tag and city pages only exist where there is content.** Deliberate. A page
   promising pastries and listing none is worse than no page.
 
-## The image budget, and why it keeps coming back
+## The outage of 8 December 2026
 
-Image Optimization Transformations is the allowance this project has come
-closest to twice, and both times the cause was growth rather than a fault.
+**Every page on navey.co returned `402 DEPLOYMENT_DISABLED`.** The host had
+switched the whole project off for exhausting a free-plan allowance. Not a
+fault, not an attack, nothing to repair: the site was turned off, and on the
+free plan it stays off until the cycle resets (29 days later, early January).
+The database was untouched throughout.
 
-**Every width is a separate billed resize of every photo.** The bill is
-therefore photos x widths, and the photo count only goes up: 906 at the last
-count, 515 gallery and 391 menu, averaging 6.4 gallery photos a listing.
+**What ran out was server time, not images.** The Usage page read:
 
-What is in place:
+| Allowance | Used | |
+|---|---|---|
+| Fluid Active CPU | **6h 8m / 4h** | over |
+| Fast Origin Transfer | 8.47 GB / 10 GB | 85% |
+| Image Optimization | 3.6K / 5K | 72% |
 
-- **Four widths, not seven** (`next.config.ts`). 64 for the header logo, 256
-  for the collection mosaic, 640 for cards and phones, 1080 for a photo on a
-  desktop. Nothing on the site ever asked for 828, and only the lightbox asked
-  for 1920.
-- **The lightbox asks for the same width as the slider.** It used to ask for
-  `100vw`, a different width, so opening a photo full-screen resized it a
-  second time -- doubling the cost of the most-looked-at pictures.
-- **Menu photos are not resized at all** (`unoptimized` on their slider). They
-  are 43% of all the pictures here, almost nobody opens them, and when somebody
-  does they are reading small print, which is the one case where the original
-  beats a resized copy.
+Worth recording how that was nearly got wrong. The image meter had raised a
+warning a few days earlier, and the photo arithmetic below is genuinely
+alarming, so images were diagnosed as the cause from inference alone -- a whole
+fix was built and a pull request opened before the Usage page was actually
+read. The arithmetic was right and the conclusion was wrong. **Read the
+numbers before building the fix**; a plausible story that fits the evidence is
+not the same as the evidence.
+
+The fixes for server time are in "The public pages are cached" above. The image
+work below still stands on its own: 72% is not comfortable, and it would have
+been the next thing to go.
+
+## The image budget
+
+**Every width is a separate billed resize of every photo.** The bill is photos
+x widths, and the allowance is 5,000 a month. With 913 photos (521 gallery, 392
+menu) the site could not show its own pictures *once* at seven widths -- 6,391
+-- without going over. It was over budget by design and nobody had done the
+multiplication. Cutting to four widths on 27 November is what kept this meter
+at 72% rather than over, which is the only reason it was not the cause.
+
+### The policy now: the host resizes covers, and nothing else
+
+- **Photos inside a listing are never resized** -- galleries and menus alike,
+  all 913 of them. They come straight from Supabase's CDN, which costs nothing
+  here. `unoptimized` on the slider, the fullscreen viewer, and the listing
+  page that renders them.
+- **Cover thumbnails are still resized**, because they appear on the homepage,
+  city, tag, area and Explore pages -- the pages crawlers walk hardest, where a
+  grid of twenty 264 KB originals would be brutal. That is roughly one cover
+  per listing: about 300 resizes a month against an allowance of 5,000.
+- **The bill now grows with the number of places, not the number of pictures.**
+  Thousands of listings before this is a problem again. Previously, fifty more
+  photos could do it.
 - **Resized copies are kept for a year** (`minimumCacheTTL`), safe because an
   uploaded photo gets a random filename, so a replacement is a new address.
 
-If it climbs again, in order: check whether the gallery is growing past six or
-seven photos a listing (the cover and two or three good ones do the work of
-twelve), then consider serving gallery photos unoptimized too. Do not raise the
-width list back up.
+The price paid is weight: these originals average 264 KB against perhaps 60 KB
+resized. It is paid on a listing page somebody chose to open, not on the index
+pages a crawler walks. **Shrinking the stored photos removes that price
+entirely** -- see Parked.
+
+`scripts/image-cost.test.mts` guards all of this, and runs in `npm test`. It
+asserts through Next's own URL builder that `unoptimized` really does bypass
+the resizer, and that the setting is passed down the whole three-link chain
+(listing page -> slider -> fullscreen viewer). The fullscreen viewer was the
+link that silently did not carry it, so the most-looked-at pictures on the site
+were billed anyway. A prop quietly not passed on is invisible in review and
+catastrophic in production.
+
+**Do not raise the width list back up, and do not re-enable resizing for
+listing photos.** If the bill climbs anyway it is the covers, which means
+Navey has grown a lot -- check the listing count before changing anything.
+
+## The standing preview page (docs/index.html)
+
+While navey.co was switched off, the link in the @navey.ph Instagram bio
+pointed at an error page. `docs/index.html` is what it points at instead: one
+self-contained HTML file with all 82 listings, a search box, city filters and
+a Directions link per spot. GitHub Pages serves it free from `main` / `docs`,
+so it cannot run out of anything and cannot take anything else down with it.
+Photos load straight from Supabase's CDN, which is not the account that ran
+out.
+
+Rebuild it with `node scripts/make-preview.mjs`. The listings are a snapshot
+in `scripts/preview-data.json`, not a live read, because a static page has
+nowhere to read from -- so it goes stale unless re-snapshotted.
+
+**Switch the Instagram bio back to navey.co once the site is up**, and keep
+this page as the thing to point at the next time anything goes wrong. It is
+also worth keeping for what it proves: the whole directory is 125 KB of static
+HTML. Nothing about showing 82 coffee shops requires a server.
 
 ## Parked, in rough order of value
 
 Not urgent, not forgotten.
+
+0. **Shrink the stored photos themselves.** The one piece of work that makes
+   listing pages fast again without putting a single resize back on the bill.
+   Two halves: resize in the browser before upload (canvas, no new dependency,
+   no server CPU — which is also metered), and a one-off pass over the 913
+   photos already in storage. 253 MB at 264 KB average becomes perhaps 60 MB at
+   a 1,200px cap. The backfill cannot run from a cloud session (Supabase
+   Storage is not reachable from the sandbox), so run it as a hand-dispatched
+   GitHub Actions job with the service key in repository secrets. **Write
+   resized copies to new filenames and repoint `spot_photos.url`; do not
+   overwrite the originals** until the new ones have been seen working.
 
 1. **Google Search Console** — half done. The verification meta tag is wired up
    and reads `GOOGLE_SITE_VERIFICATION` from the environment, so the token can
@@ -349,9 +419,30 @@ account.
 
 ## The public pages are cached
 
-Every public page except Explore and a single collection is now built once and
-shared, rather than rebuilt for each visitor. Those two read the query string,
-which is different for everybody, so they cannot be.
+**Every public page is now built once and shared**, rather than rebuilt for
+each visitor. There are no exceptions left.
+
+Explore and a single collection were the last two holdouts, because they read
+the query string and that is different for everybody. Both were fixed the same
+way, on 8 December, after server time -- not images -- turned out to be what
+switched the site off: the page is built unfiltered, the whole set is handed to
+the browser, and the query string is read there instead
+(`src/lib/spot-filter.ts`, `ExploreBrowser.tsx`, `CollectionSpots.tsx`).
+
+This costs nothing extra to send. The grid was always a client component
+receiving every matching spot, so an unfiltered visit -- a crawler, and most
+people -- ships the same bytes it always did. What it buys:
+
+- A crawler can walk every filter combination on Explore for free. That also
+  means **the firewall rule challenging `/explore` can be narrowed or dropped**;
+  it currently blocks Googlebot from reading Explore at all.
+- Filtering is instant, with no round trip.
+- "Open now" is judged against the visitor's clock rather than the build's.
+
+**Check the route table after touching any of this.** `npm run build` prints
+`○`/`●` for a prerendered route and `ƒ` for one that renders on demand, and
+that table is the only honest answer -- reading the source is how `force-dynamic`
+survived unnoticed on the single most-visited public page for months.
 
 What this means when you change something:
 

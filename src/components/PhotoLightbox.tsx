@@ -15,11 +15,14 @@ export function PhotoLightbox({
   name,
   startIndex,
   onClose,
+  unoptimized = false,
 }: {
   photos: { id: string; url: string }[];
   name: string;
   startIndex: number;
   onClose: () => void;
+  /** Passed through from the slider that opened this; see PhotoSlider. */
+  unoptimized?: boolean;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -107,6 +110,7 @@ export function PhotoLightbox({
               // monitor and nothing at all on a phone, which is where these
               // are opened.
               sizes="(max-width: 768px) 100vw, 60vw"
+              unoptimized={unoptimized}
               // contain, not cover: this view exists to show the whole photo.
               className="object-contain"
             />

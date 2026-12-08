@@ -7,13 +7,20 @@ import { areaPath, getAreaDirectory } from "@/lib/areas";
 const SITE_URL = "https://www.navey.co";
 
 /**
- * Rebuilt at most once an hour rather than on every request. The sitemap is
+ * Rebuilt at most once a day rather than on every request. The sitemap is
  * identical for every visitor and is the heaviest query on the site -- it
  * walks every spot, collection, city, tag and area -- so recomputing it per
- * hit was burning server time to produce a byte-identical file. Crawlers read
- * it a few times a day; an hour stale costs nothing.
+ * hit was burning server time to produce a byte-identical file.
+ *
+ * It was an hour, which is 720 rebuilds a month of the single most expensive
+ * request here. Server CPU is what took the site down on 8 December, at 6h 8m
+ * against an allowance of 4h, so an hour is no longer cheap enough to be the
+ * obvious choice. Crawlers read a sitemap a few times a day and use the
+ * `lastModified` date on each entry to decide what to re-fetch; a day stale
+ * costs nothing in how quickly a new listing is found, because publishing
+ * already refreshes the listing's own page immediately (src/lib/publish.ts).
  */
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 const STATIC_ROUTES: { path: string; priority: number }[] = [
   { path: "/", priority: 1 },
