@@ -172,20 +172,42 @@ the server so they cannot disagree.
 - **Tag and city pages only exist where there is content.** Deliberate. A page
   promising pastries and listing none is worse than no page.
 
-## The image budget — it took the site down once
+## The outage of 8 December 2026
 
-**8 December 2026: every page on navey.co returned `402 DEPLOYMENT_DISABLED`.**
-The host had switched the whole project off for exhausting the free plan's
-monthly image-resize allowance. Not a fault, not an attack, nothing to repair:
-the site was turned off, and on the free plan it stays off until the cycle
-resets. The database was untouched throughout.
+**Every page on navey.co returned `402 DEPLOYMENT_DISABLED`.** The host had
+switched the whole project off for exhausting a free-plan allowance. Not a
+fault, not an attack, nothing to repair: the site was turned off, and on the
+free plan it stays off until the cycle resets (29 days later, early January).
+The database was untouched throughout.
+
+**What ran out was server time, not images.** The Usage page read:
+
+| Allowance | Used | |
+|---|---|---|
+| Fluid Active CPU | **6h 8m / 4h** | over |
+| Fast Origin Transfer | 8.47 GB / 10 GB | 85% |
+| Image Optimization | 3.6K / 5K | 72% |
+
+Worth recording how that was nearly got wrong. The image meter had raised a
+warning a few days earlier, and the photo arithmetic below is genuinely
+alarming, so images were diagnosed as the cause from inference alone -- a whole
+fix was built and a pull request opened before the Usage page was actually
+read. The arithmetic was right and the conclusion was wrong. **Read the
+numbers before building the fix**; a plausible story that fits the evidence is
+not the same as the evidence.
+
+The fixes for server time are in "The public pages are cached" above. The image
+work below still stands on its own: 72% is not comfortable, and it would have
+been the next thing to go.
+
+## The image budget
 
 **Every width is a separate billed resize of every photo.** The bill is photos
 x widths, and the allowance is 5,000 a month. With 913 photos (521 gallery, 392
 menu) the site could not show its own pictures *once* at seven widths -- 6,391
 -- without going over. It was over budget by design and nobody had done the
-multiplication. Cutting to four widths on 27 November was real but arrived with
-the month mostly spent.
+multiplication. Cutting to four widths on 27 November is what kept this meter
+at 72% rather than over, which is the only reason it was not the cause.
 
 ### The policy now: the host resizes covers, and nothing else
 
@@ -378,9 +400,30 @@ account.
 
 ## The public pages are cached
 
-Every public page except Explore and a single collection is now built once and
-shared, rather than rebuilt for each visitor. Those two read the query string,
-which is different for everybody, so they cannot be.
+**Every public page is now built once and shared**, rather than rebuilt for
+each visitor. There are no exceptions left.
+
+Explore and a single collection were the last two holdouts, because they read
+the query string and that is different for everybody. Both were fixed the same
+way, on 8 December, after server time -- not images -- turned out to be what
+switched the site off: the page is built unfiltered, the whole set is handed to
+the browser, and the query string is read there instead
+(`src/lib/spot-filter.ts`, `ExploreBrowser.tsx`, `CollectionSpots.tsx`).
+
+This costs nothing extra to send. The grid was always a client component
+receiving every matching spot, so an unfiltered visit -- a crawler, and most
+people -- ships the same bytes it always did. What it buys:
+
+- A crawler can walk every filter combination on Explore for free. That also
+  means **the firewall rule challenging `/explore` can be narrowed or dropped**;
+  it currently blocks Googlebot from reading Explore at all.
+- Filtering is instant, with no round trip.
+- "Open now" is judged against the visitor's clock rather than the build's.
+
+**Check the route table after touching any of this.** `npm run build` prints
+`○`/`●` for a prerendered route and `ƒ` for one that renders on demand, and
+that table is the only honest answer -- reading the source is how `force-dynamic`
+survived unnoticed on the single most-visited public page for months.
 
 What this means when you change something:
 

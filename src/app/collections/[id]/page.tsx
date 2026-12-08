@@ -3,14 +3,26 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { SpotCard } from "@/components/SpotCard";
-import { getCollectionDetail, getOtherCollections } from "@/lib/queries";
+import { Suspense } from "react";
+import { CollectionSpots } from "@/components/CollectionSpots";
+import { getCollectionDetail, getCollections, getOtherCollections } from "@/lib/queries";
 import { timeAgo } from "@/lib/time";
 
-export const dynamic = "force-dynamic";
+/**
+ * Built once a week instead of on every request.
+ *
+ * It was `force-dynamic` for one reason: it read `?sort=` from the URL, so
+ * each of the two orderings was a separate server render. Server time is the
+ * allowance that switched the site off on 8 December, and reordering a
+ * handful of spots is work the browser does instantly -- so the ordering
+ * moved to CollectionSpots and the page became cacheable.
+ */
+export const revalidate = 604800;
 
-function firstParam(value: string | string[] | undefined): string {
-  return typeof value === "string" ? value : "";
+/** Without this the route stays render-on-demand whatever revalidate says. */
+export async function generateStaticParams() {
+  const collections = await getCollections();
+  return collections.map((collection) => ({ id: collection.id }));
 }
 
 export async function generateMetadata({
@@ -44,16 +56,14 @@ export async function generateMetadata({
 
 export default async function CollectionDetailPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { id } = await params;
-  const query = await searchParams;
-  const sort = firstParam(query.sort) === "most_saved" ? "most_saved" : "recommended";
 
-  const collection = await getCollectionDetail(id, sort);
+  // Always the curator's order. The other ordering is a reshuffle of these
+  // same spots and is done in the browser.
+  const collection = await getCollectionDetail(id, "recommended");
   if (!collection) notFound();
 
   const [otherCollections] = await Promise.all([
@@ -106,52 +116,17 @@ export default async function CollectionDetailPage({
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-            <p className="text-sm text-navey-ink/60">
-              Curated by {collection.curatorName ?? "the Navey team"} · Created{" "}
-              {createdAgo}
-            </p>
-            <div className="flex gap-2">
-              <Link
-                href={`/collections/${collection.id}`}
-                className={`rounded-full px-4 py-2 text-xs font-semibold ${
-                  sort === "recommended"
-                    ? "bg-navey-ink text-navey-yellow"
-                    : "bg-navey-band"
-                }`}
-              >
-                Recommended
-              </Link>
-              <Link
-                href={`/collections/${collection.id}?sort=most_saved`}
-                className={`rounded-full px-4 py-2 text-xs font-semibold ${
-                  sort === "most_saved"
-                    ? "bg-navey-ink text-navey-yellow"
-                    : "bg-navey-band"
-                }`}
-              >
-                Most Saved
-              </Link>
-            </div>
-          </div>
-
-          {collection.spots.length === 0 ? (
-            <p className="mt-10 text-sm text-navey-ink/60">
-              No spots in this collection yet.
-            </p>
-          ) : (
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
-              {collection.spots.map((spot, index) => (
-                <SpotCard
-                  key={spot.id}
-                  spot={spot}
-                  rank={sort === "recommended" ? index + 1 : undefined}
-                  showSaveButton
-                  showDescription
-                />
-              ))}
-            </div>
-          )}
+          {/* Required around a client component that reads the query string,
+              or a static build fails outright. Everything above is in the
+              HTML a crawler and a visitor see immediately. */}
+          <Suspense fallback={<p className="mt-6 text-sm text-navey-ink/60">Loading spots…</p>}>
+            <CollectionSpots
+              collectionId={collection.id}
+              spots={collection.spots}
+              curatorName={collection.curatorName}
+              createdAgo={createdAgo}
+            />
+          </Suspense>
 
           {otherCollections.length > 0 && (
             <section className="mt-16 border-t border-black/5 pt-10">

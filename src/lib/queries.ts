@@ -26,6 +26,8 @@ export type SpotWithTags = {
   category: string;
   price_range: string | null;
   city: string;
+  /** Carried so the neighbourhood filter can be applied in the browser. */
+  district: string | null;
   province: string | null;
   hidden_gem: boolean;
   description: string | null;
@@ -101,7 +103,7 @@ type SupabaseLike = SupabaseClient<Database>;
  *  site, which is how two of them can quietly drift apart and one grid starts
  *  rendering without hours or tags. */
 const SPOT_CARD_SELECT =
-  "id, name, category, price_range, city, province, hidden_gem, description, save_count, created_at, wifi, power_outlets, has_aircon, spot_tags(tags(label, tag_group, sort_order)), spot_photos(url, kind), spot_hours(day_of_week, open_time, close_time, is_closed, is_24_hours)";
+  "id, name, category, price_range, city, district, province, hidden_gem, description, save_count, created_at, wifi, power_outlets, has_aircon, spot_tags(tags(label, tag_group, sort_order)), spot_photos(url, kind), spot_hours(day_of_week, open_time, close_time, is_closed, is_24_hours)";
 
 /** The shape SPOT_CARD_SELECT comes back as. Written out so the mapper below
  *  can be shared without each caller having to name its own row type. */
@@ -111,6 +113,7 @@ type SpotCardRow = {
   category: string;
   price_range: string | null;
   city: string;
+  district: string | null;
   province: string | null;
   hidden_gem: boolean;
   description: string | null;
@@ -140,6 +143,7 @@ function toSpotCard(row: SpotCardRow, now: Date): SpotWithTags {
     category: row.category,
     price_range: row.price_range,
     city: row.city,
+    district: row.district,
     province: row.province,
     hidden_gem: row.hidden_gem,
     description: row.description,
@@ -574,7 +578,7 @@ export async function getSpotDetail(id: string): Promise<SpotDetail | null> {
   const { data, error } = await supabase
     .from("spots")
     .select(
-      `id, name, category, price_range, city, province, address, lat, lng,
+      `id, name, category, price_range, city, district, province, address, lat, lng,
        description, hidden_gem, pwd_friendly, save_count, created_at,
        noise_level, music_style, lighting, seating_style,
        accepts_cash, accepts_qr_ph, accepts_cards, accepts_bank_transfer,
@@ -624,6 +628,7 @@ export async function getSpotDetail(id: string): Promise<SpotDetail | null> {
     category: data.category,
     price_range: data.price_range,
     city: data.city,
+    district: data.district,
     province: data.province,
     openState: openStatus(data.spot_hours),
     hidden_gem: data.hidden_gem,
