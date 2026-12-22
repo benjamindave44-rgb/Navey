@@ -4,16 +4,21 @@ name: Smoke check
 # only show up with real data. A failed run emails the repository owner, which
 # is the point: nobody should have to click a link to discover an outage.
 on:
-  # The schedule is OFF while the hosting plan is close to its CPU limit.
-  # Every page this check touches renders on demand, so each run spends the
-  # allowance the site needs to stay up -- a monitor is not worth the thing it
-  # monitors. It still runs on every push, and can be run by hand from the
-  # Actions tab at any time.
+  # Back on, under the condition this comment used to set: the public pages
+  # are cached now, so a run reads prerendered files from the CDN instead of
+  # making the server build each page. It was off because a monitor that
+  # renders ten pages an hour is not worth the thing it monitors -- on 8
+  # December the site was switched off for exhausting its server time, and
+  # nobody found out until a person opened the site.
   #
-  # Turn it back on by uncommenting these two lines, ideally on a paid plan or
-  # once the public pages are cached:
-  # schedule:
-  #   - cron: "17 * * * *"
+  # Every four hours, not hourly: an outage is caught the same day either way,
+  # and this is the free plan's own metered CDN requests being spent. Ten or
+  # so requests a run, six runs a day, is roughly 1,800 a month against an
+  # allowance of a million.
+  #
+  # A failed run emails the repository owner. That is the whole point of it.
+  schedule:
+    - cron: "17 */4 * * *"
   push:
     branches: ["**"]
   workflow_dispatch:

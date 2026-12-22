@@ -261,6 +261,29 @@ this page as the thing to point at the next time anything goes wrong. It is
 also worth keeping for what it proves: the whole directory is 125 KB of static
 HTML. Nothing about showing 82 coffee shops requires a server.
 
+## Knowing before it happens, without paying for it
+
+Configurable usage alerts are a paid Vercel feature. On the free plan there is
+no way to be told at 70%, and on 8 December the first anyone knew of the site
+being switched off was opening it. Two free substitutes now run as GitHub
+Actions, which cost nothing on a public repository:
+
+- **The smoke check is scheduled again**, every four hours. It was switched off
+  because it rendered ten pages a run on a plan that was short of server time
+  -- a monitor is not worth the thing it monitors. Now that the public pages
+  are prerendered, a run reads files from the CDN: about 1,800 requests a
+  month against an allowance of a million. A failure emails the owner, so an
+  outage surfaces the same day instead of whenever somebody happens to look.
+- **A weekly issue** (`usage-reminder.yml`) says to go and read the Usage
+  panel, and lists what makes each meter climb. GitHub emails it. It is
+  deliberately dumb: no token, no API, nothing that can report a stale figure.
+  It only works if somebody reads it, and that is still better than what was
+  there before, which was nothing.
+
+Neither watches the meters directly. Reading Vercel's usage programmatically
+needs a token, and whether the figures are even exposed on the free plan was
+not something that could be confirmed -- so it was not built on a guess.
+
 ## CDN Requests — the allowance nothing else protects
 
 Caching fixed server time, but a cached page served from the edge still counts

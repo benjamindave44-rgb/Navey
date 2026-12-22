@@ -1,0 +1,78 @@
+name: Usage reminder
+
+# Why this exists, bluntly: on 8 December the site was switched off mid-month
+# for exhausting a free-plan allowance, and the first anybody knew of it was
+# opening navey.co and getting an error page. There had been a warning days
+# earlier -- about the wrong meter -- and nothing came of it.
+#
+# Configurable usage alerts are a paid feature, and the usage figures are not
+# reachable from here without a token this workflow has no way to verify. So
+# this does the one thing that needs no plan and no API: it opens an issue,
+# which GitHub emails to the repository owner, telling a person to go and read
+# the number themselves.
+#
+# Dumb on purpose. A human looking at the page once a week is what was missing,
+# and it cannot break, cost anything, or report a stale figure.
+on:
+  schedule:
+    # Monday mornings in Manila (01:00 UTC is 09:00 PHT), which is far enough
+    # into the month's cycle to be worth reading and early enough in the week
+    # to act on.
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open the reminder
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = `Check Vercel usage — week of ${new Date().toISOString().slice(0, 10)}`;
+
+            // One open reminder at a time. If last week's is still open it was
+            // not acted on, and a pile of identical issues helps nobody.
+            const open = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'usage',
+            });
+            if (open.data.length > 0) {
+              core.info(`Reminder #${open.data[0].number} is still open; not opening another.`);
+              return;
+            }
+
+            const body = [
+              '**Open <https://vercel.com/dashboard> and read the Usage panel.**',
+              '',
+              'Close this issue once you have. If any meter is past **70%**, say so',
+              'in a comment before closing — there are three weeks of runway at that',
+              'point and almost none at 95%.',
+              '',
+              '| Meter | Allowance | What makes it climb |',
+              '| --- | --- | --- |',
+              '| Fluid Active CPU | 4h | Pages that render per request. This is the one that switched the site off. |',
+              '| Fast Origin Transfer | 10 GB | Responses served from the server rather than the CDN. |',
+              '| CDN Requests | 1M | Every file every visit asks for, crawlers included. Caching does not reduce it. |',
+              '| Function Invocations | 1M | Server-rendered pages and server actions. |',
+              '| Image Optimization | 5K/mo | Each width of each photo, once a month. |',
+              '',
+              'Background and the fixes already in place: `OPERATIONS.md`.',
+              '',
+              '_Opened automatically. Configurable usage alerts are a paid feature;',
+              'this is the free substitute, and it only works if somebody reads it._',
+            ].join('\n');
+
+            const issue = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body,
+              labels: ['usage'],
+            });
+            core.info(`Opened #${issue.data.number}`);
