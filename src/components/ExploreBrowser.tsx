@@ -330,7 +330,7 @@ export function ExploreBrowser({
               </Link>
             )}
             <Link
-              href="/submit-a-spot"
+              href="/submit-a-spot" prefetch={false}
               className="rounded-full bg-navey-ink px-5 py-2 text-sm font-bold text-navey-yellow hover:bg-navey-ink/80"
             >
               Submit a Spot

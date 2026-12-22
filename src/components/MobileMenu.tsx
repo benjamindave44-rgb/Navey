@@ -61,6 +61,7 @@ export function MobileMenu() {
                 <li key={link.href}>
                   <Link
                     href={link.href}
+                    prefetch={false}
                     onClick={() => setOpen(false)}
                     className="flex items-center gap-3 border-b border-black/5 py-4 text-base font-semibold active:opacity-60"
                   >
@@ -80,21 +81,21 @@ export function MobileMenu() {
                 )}
                 <div className="flex flex-wrap gap-2">
                   <Link
-                    href="/profile"
+                    href="/profile" prefetch={false}
                     onClick={() => setOpen(false)}
                     className="rounded-full bg-white px-5 py-2.5 text-sm font-bold"
                   >
                     Profile
                   </Link>
                   <Link
-                    href="/owner"
+                    href="/owner" prefetch={false}
                     onClick={() => setOpen(false)}
                     className="rounded-full bg-white px-5 py-2.5 text-sm font-bold"
                   >
                     My Spots
                   </Link>
                   <Link
-                    href="/settings"
+                    href="/settings" prefetch={false}
                     onClick={() => setOpen(false)}
                     className="rounded-full bg-white px-5 py-2.5 text-sm font-bold"
                   >
@@ -102,7 +103,7 @@ export function MobileMenu() {
                   </Link>
                   {isAdmin && (
                     <Link
-                      href="/admin"
+                      href="/admin" prefetch={false}
                       onClick={() => setOpen(false)}
                       className="rounded-full bg-navey-ink/10 px-5 py-2.5 text-sm font-bold"
                     >
@@ -121,7 +122,7 @@ export function MobileMenu() {
               </div>
             ) : (
               <Link
-                href="/sign-in"
+                href="/sign-in" prefetch={false}
                 onClick={() => setOpen(false)}
                 className="mt-5 block rounded-full bg-navey-ink px-5 py-3 text-center text-sm font-bold text-navey-yellow"
               >

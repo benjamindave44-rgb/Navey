@@ -1,0 +1,78 @@
+name: Uptime
+
+# Is the site switched off? That is a different question from "is the site
+# correct", and answering it is almost free -- so it gets its own workflow
+# rather than riding along with the smoke check, which reads ten pages and
+# two of those are not free.
+#
+# ONE request, to ONE prerendered file.
+#
+# /robots.txt is `○` in the build output: a static file served from the CDN.
+# It invokes no function, runs no server code, and triggers no regeneration.
+# The cost of watching this site is therefore one CDN request per run --
+# 6 a day, about 180 a month, against an allowance of 1,000,000. That is
+# 0.018%, which is as close to free as watching anything gets.
+#
+# It catches the thing it is for. When the plan's allowance ran out on
+# 8 December, the host returned 402 DEPLOYMENT_DISABLED for *every* URL,
+# /robots.txt among them. An outage of that kind is total by definition, so
+# one file is as good a canary as ten -- and the nine others cost real money
+# to ask.
+#
+# Deliberately NOT added here:
+#   - the homepage, /explore, /collections: prerendered, but each one is
+#     another billed request for no extra information
+#   - /sign-in: renders on demand, so it would spend server time every run
+#   - /sitemap.xml: the single most expensive request on the site
+# If this ever needs to check more than liveness, it does not. Run the smoke
+# check by hand from the Actions tab instead; that is what it is for.
+on:
+  schedule:
+    # Every four hours, offset off the hour so it is not queued behind the
+    # rest of the world's cron jobs.
+    - cron: "23 */4 * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Is navey.co answering?
+        run: |
+          set -o pipefail
+          URL="https://www.navey.co/robots.txt"
+
+          # -i so the host's own error name is in the output when this fails:
+          # a bare status number sent us guessing for a month once already.
+          # --max-time so a hung connection fails the run instead of burning
+          # six hours of runner time.
+          RESPONSE=$(curl -sS -i --max-time 30 -A "navey-uptime" "$URL" || true)
+          STATUS=$(printf '%s' "$RESPONSE" | head -n 1 | awk '{print $2}')
+          REASON=$(printf '%s' "$RESPONSE" | grep -i '^x-vercel-error:' | tr -d '\r' | cut -d' ' -f2- || true)
+
+          if [ "$STATUS" = "200" ]; then
+            echo "ok   navey.co is up (200)"
+            exit 0
+          fi
+
+          echo "FAILED navey.co returned ${STATUS:-no response}${REASON:+ ($REASON)}"
+          echo ""
+          case "$REASON" in
+            DEPLOYMENT_DISABLED|DEPLOYMENT_BLOCKED)
+              echo "The host has switched the project off. On the free plan this means"
+              echo "a monthly allowance ran out, and the site stays off until the cycle"
+              echo "resets. Open the Vercel dashboard and read the Usage panel to see"
+              echo "which one. See OPERATIONS.md, 'The outage of 8 December 2026'."
+              ;;
+            DEPLOYMENT_PAUSED)
+              echo "The deployment is paused. Resume it from the Vercel dashboard."
+              ;;
+            FUNCTION_INVOCATION_FAILED|FUNCTION_INVOCATION_TIMEOUT)
+              echo "The site is up but our own code is failing. Check the most recent"
+              echo "deployment's runtime logs."
+              ;;
+            *)
+              echo "Run the Smoke check workflow by hand for a fuller picture."
+              ;;
+          esac
+          exit 1

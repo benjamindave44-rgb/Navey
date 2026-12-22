@@ -130,7 +130,7 @@ export default async function Home() {
               </h2>
             </div>
             <Link
-              href="/collections"
+              href="/collections" prefetch={false}
               className="text-sm font-semibold hover:opacity-60"
             >
               View all
@@ -146,6 +146,7 @@ export default async function Home() {
                 <Link
                   key={collection.id}
                   href={`/collections/${collection.id}`}
+                  prefetch={false}
                   className="navey-arch-card group flex flex-col overflow-hidden bg-white shadow-[0_8px_24px_rgba(20,18,11,0.08)] transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_16px_32px_rgba(20,18,11,0.14)] active:scale-[0.98]"
                 >
                   <div className="relative">
@@ -182,7 +183,7 @@ export default async function Home() {
                 </p>
               </div>
               <Link
-                href="/explore?sort=newest"
+                href="/explore?sort=newest" prefetch={false}
                 className="text-sm font-semibold hover:opacity-60"
               >
                 See all new
@@ -201,7 +202,7 @@ export default async function Home() {
             <h2 className="font-heading text-2xl font-extrabold">
               Trending Nearby
             </h2>
-            <Link href="/explore" className="text-sm font-semibold hover:opacity-60">
+            <Link href="/explore" prefetch={false} className="text-sm font-semibold hover:opacity-60">
               View all
             </Link>
           </div>
@@ -227,7 +228,7 @@ export default async function Home() {
               Browse by Vibe
             </h2>
             <Link
-              href="/onboarding"
+              href="/onboarding" prefetch={false}
               className="flex items-center gap-2 rounded-full bg-navey-ink px-4 py-2 text-sm font-bold text-navey-yellow hover:bg-navey-ink/80"
             >
               Take the Vibe Quiz →
@@ -278,7 +279,7 @@ export default async function Home() {
                 </h2>
               </div>
               <Link
-                href="/community"
+                href="/community" prefetch={false}
                 className="text-sm font-semibold hover:opacity-60"
               >
                 View all

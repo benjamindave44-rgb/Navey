@@ -261,6 +261,83 @@ this page as the thing to point at the next time anything goes wrong. It is
 also worth keeping for what it proves: the whole directory is 125 KB of static
 HTML. Nothing about showing 82 coffee shops requires a server.
 
+## Knowing before it happens, without paying for it
+
+Configurable usage alerts are a paid Vercel feature. On the free plan there is
+no way to be told at 70%, and on 8 December the first anyone knew of the site
+being switched off was opening it. Two free substitutes run as GitHub Actions,
+which cost nothing on a public repository.
+
+**The rule they are built to respect: a monitor must not spend the allowance
+it is watching.** That is not a hypothetical. Five separate times, something
+added to this project to help cost more than it saved -- the previous hourly
+health check, Explore's prefetching, `revalidatePath("/")`, the default image
+cache TTL, and a firewall rate limit that locked the owner out. The owner
+raised exactly this objection about the monitor, and was right to.
+
+- **`uptime.yml` -- every four hours, one request.** It asks for
+  `/robots.txt` and nothing else. That file is `○` in the build output: a
+  static file from the CDN, invoking no function, running no server code,
+  triggering no regeneration. Six runs a day is about **180 CDN requests a
+  month against an allowance of 1,000,000 -- 0.018%**. When the allowance ran
+  out, *every* URL returned 402, so one file is as good a canary as ten, and
+  the nine others cost real money to ask. It reports the host's own error name
+  (`DEPLOYMENT_DISABLED` and friends) and says what each one means.
+
+- **`usage-reminder.yml` -- a weekly issue** saying to go and read the Usage
+  panel, with a table of what drives each meter. It touches the site zero
+  times. Deliberately dumb: no token, no API, nothing that can report a stale
+  figure. It only works if somebody reads it, which is still more than existed
+  before.
+
+**`smoke.yml` stays unscheduled**, and that is the point. It reads about ten
+pages a run, and two are not free: `/sign-in` renders on demand, and
+`/sitemap.xml` is the most expensive single request on the site. It remains
+what it is good at -- a thorough check of real pages against real data, on
+every push and by hand from the Actions tab. Do not give it a schedule. That
+is what uptime.yml is for.
+
+Neither watches the meters directly. Reading Vercel's usage programmatically
+needs a token, and whether the figures are exposed on the free plan at all
+could not be confirmed -- so it was not built on a guess.
+
+## CDN Requests — the allowance nothing else protects
+
+Caching fixed server time, but a cached page served from the edge still counts
+as a **CDN Request**, and that allowance is 1,000,000 a month. December's bill
+was 552,000 of them at roughly a hundred real visitors, because the traffic is
+overwhelmingly crawlers. Caching does not reduce it at all; if anything it
+lets more requests through.
+
+**A page view is not one request.** Measured against a production build with
+`npm start` and a real browser:
+
+| Page | Requests per view, before | After |
+|---|---|---|
+| Homepage | 32 | 26 |
+| Explore | 41 | 21 |
+
+Most of the removed ones were `?_rsc=` prefetches: Next fetches the target of
+every `<Link>` that scrolls into view, so opening Explore quietly asked the
+server for five copies of `/onboarding` and five of `/explore/map`. Every one
+is a billed request for a page nobody clicked.
+
+`prefetch={false}` is now on the links that multiply: SpotCard (eight to
+twenty per page, so this is the largest saving and the one the measurement
+above *cannot* show, because the figures were taken with an empty database),
+the header, the mobile menu, the homepage and Explore. The pages are
+prerendered, so opening one is fast without prefetching it first.
+
+**Re-measure before claiming an improvement**, and kill the old server first:
+`npm start` fails with EADDRINUSE if one is already running, prints the error
+into a log nobody reads, and the browser then measures the *previous* build.
+That happened here and produced numbers roughly twice as good as the truth.
+
+Do not add `prefetch={false}` with a regex over `href=\{...\}`. A template
+literal ends the match at `${spot.id}`, so the attribute lands *inside* the
+URL string -- which typechecks, lints clean, and silently breaks every link on
+the card.
+
 ## Parked, in rough order of value
 
 Not urgent, not forgotten.

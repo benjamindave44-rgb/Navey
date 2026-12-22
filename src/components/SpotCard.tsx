@@ -28,6 +28,12 @@ export function SpotCard({
   return (
     <Link
       href={`/spots/${spot.id}`}
+      // Eight to twenty of these sit on a page, and Next fetches the target
+      // of every one that scrolls into view. Measured on the homepage: that
+      // was most of the requests a single visit made, for pages nobody had
+      // clicked. CDN requests are their own metered allowance, and the pages
+      // are prerendered anyway, so opening one is fast without this.
+      prefetch={false}
       className="navey-arch-card group flex flex-col overflow-hidden bg-white shadow-[0_8px_24px_rgba(20,18,11,0.08)] transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_16px_32px_rgba(20,18,11,0.14)] active:scale-[0.98]"
     >
       <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-navey-band text-4xl">

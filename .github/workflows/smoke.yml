@@ -4,16 +4,18 @@ name: Smoke check
 # only show up with real data. A failed run emails the repository owner, which
 # is the point: nobody should have to click a link to discover an outage.
 on:
-  # The schedule is OFF while the hosting plan is close to its CPU limit.
-  # Every page this check touches renders on demand, so each run spends the
-  # allowance the site needs to stay up -- a monitor is not worth the thing it
-  # monitors. It still runs on every push, and can be run by hand from the
-  # Actions tab at any time.
+  # Still no schedule, and that is deliberate.
   #
-  # Turn it back on by uncommenting these two lines, ideally on a paid plan or
-  # once the public pages are cached:
-  # schedule:
-  #   - cron: "17 * * * *"
+  # This check reads about ten pages a run, and two of them are not free:
+  # /sign-in renders on demand, and /sitemap.xml is the most expensive single
+  # request on the site. Running it around the clock means spending the
+  # allowance the site needs in order to stay up, which is how the previous
+  # scheduled monitor had to be switched off.
+  #
+  # Watching for an outage is a separate, much cheaper job, and it has its own
+  # workflow now: uptime.yml reads one static file. This one stays as what it
+  # is good at -- a thorough check of real pages and real data, run on every
+  # push and by hand from the Actions tab whenever it is wanted.
   push:
     branches: ["**"]
   workflow_dispatch:
