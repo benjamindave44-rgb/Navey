@@ -265,24 +265,41 @@ HTML. Nothing about showing 82 coffee shops requires a server.
 
 Configurable usage alerts are a paid Vercel feature. On the free plan there is
 no way to be told at 70%, and on 8 December the first anyone knew of the site
-being switched off was opening it. Two free substitutes now run as GitHub
-Actions, which cost nothing on a public repository:
+being switched off was opening it. Two free substitutes run as GitHub Actions,
+which cost nothing on a public repository.
 
-- **The smoke check is scheduled again**, every four hours. It was switched off
-  because it rendered ten pages a run on a plan that was short of server time
-  -- a monitor is not worth the thing it monitors. Now that the public pages
-  are prerendered, a run reads files from the CDN: about 1,800 requests a
-  month against an allowance of a million. A failure emails the owner, so an
-  outage surfaces the same day instead of whenever somebody happens to look.
-- **A weekly issue** (`usage-reminder.yml`) says to go and read the Usage
-  panel, and lists what makes each meter climb. GitHub emails it. It is
-  deliberately dumb: no token, no API, nothing that can report a stale figure.
-  It only works if somebody reads it, and that is still better than what was
-  there before, which was nothing.
+**The rule they are built to respect: a monitor must not spend the allowance
+it is watching.** That is not a hypothetical. Five separate times, something
+added to this project to help cost more than it saved -- the previous hourly
+health check, Explore's prefetching, `revalidatePath("/")`, the default image
+cache TTL, and a firewall rate limit that locked the owner out. The owner
+raised exactly this objection about the monitor, and was right to.
+
+- **`uptime.yml` -- every four hours, one request.** It asks for
+  `/robots.txt` and nothing else. That file is `○` in the build output: a
+  static file from the CDN, invoking no function, running no server code,
+  triggering no regeneration. Six runs a day is about **180 CDN requests a
+  month against an allowance of 1,000,000 -- 0.018%**. When the allowance ran
+  out, *every* URL returned 402, so one file is as good a canary as ten, and
+  the nine others cost real money to ask. It reports the host's own error name
+  (`DEPLOYMENT_DISABLED` and friends) and says what each one means.
+
+- **`usage-reminder.yml` -- a weekly issue** saying to go and read the Usage
+  panel, with a table of what drives each meter. It touches the site zero
+  times. Deliberately dumb: no token, no API, nothing that can report a stale
+  figure. It only works if somebody reads it, which is still more than existed
+  before.
+
+**`smoke.yml` stays unscheduled**, and that is the point. It reads about ten
+pages a run, and two are not free: `/sign-in` renders on demand, and
+`/sitemap.xml` is the most expensive single request on the site. It remains
+what it is good at -- a thorough check of real pages against real data, on
+every push and by hand from the Actions tab. Do not give it a schedule. That
+is what uptime.yml is for.
 
 Neither watches the meters directly. Reading Vercel's usage programmatically
-needs a token, and whether the figures are even exposed on the free plan was
-not something that could be confirmed -- so it was not built on a guess.
+needs a token, and whether the figures are exposed on the free plan at all
+could not be confirmed -- so it was not built on a guess.
 
 ## CDN Requests — the allowance nothing else protects
 
