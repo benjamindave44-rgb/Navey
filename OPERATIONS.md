@@ -261,6 +261,43 @@ this page as the thing to point at the next time anything goes wrong. It is
 also worth keeping for what it proves: the whole directory is 125 KB of static
 HTML. Nothing about showing 82 coffee shops requires a server.
 
+## CDN Requests — the allowance nothing else protects
+
+Caching fixed server time, but a cached page served from the edge still counts
+as a **CDN Request**, and that allowance is 1,000,000 a month. December's bill
+was 552,000 of them at roughly a hundred real visitors, because the traffic is
+overwhelmingly crawlers. Caching does not reduce it at all; if anything it
+lets more requests through.
+
+**A page view is not one request.** Measured against a production build with
+`npm start` and a real browser:
+
+| Page | Requests per view, before | After |
+|---|---|---|
+| Homepage | 32 | 26 |
+| Explore | 41 | 21 |
+
+Most of the removed ones were `?_rsc=` prefetches: Next fetches the target of
+every `<Link>` that scrolls into view, so opening Explore quietly asked the
+server for five copies of `/onboarding` and five of `/explore/map`. Every one
+is a billed request for a page nobody clicked.
+
+`prefetch={false}` is now on the links that multiply: SpotCard (eight to
+twenty per page, so this is the largest saving and the one the measurement
+above *cannot* show, because the figures were taken with an empty database),
+the header, the mobile menu, the homepage and Explore. The pages are
+prerendered, so opening one is fast without prefetching it first.
+
+**Re-measure before claiming an improvement**, and kill the old server first:
+`npm start` fails with EADDRINUSE if one is already running, prints the error
+into a log nobody reads, and the browser then measures the *previous* build.
+That happened here and produced numbers roughly twice as good as the truth.
+
+Do not add `prefetch={false}` with a regex over `href=\{...\}`. A template
+literal ends the match at `${spot.id}`, so the attribute lands *inside* the
+URL string -- which typechecks, lints clean, and silently breaks every link on
+the card.
+
 ## Parked, in rough order of value
 
 Not urgent, not forgotten.

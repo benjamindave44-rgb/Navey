@@ -71,7 +71,7 @@ export default async function ExplorePage() {
               List
             </span>
             <Link
-              href="/explore/map"
+              href="/explore/map" prefetch={false}
               className="rounded-full px-4 py-1.5 text-xs font-bold text-navey-ink/60 hover:text-navey-ink"
             >
               Map
@@ -85,7 +85,7 @@ export default async function ExplorePage() {
             fifty cafes and unable to choose is precisely who it was built for,
             and they had no way in. */}
         <Link
-          href="/onboarding"
+          href="/onboarding" prefetch={false}
           className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold shadow-[0_4px_12px_rgba(20,18,11,0.06)] hover:bg-navey-band"
         >
           <span aria-hidden>✨</span> Can&apos;t decide? Answer three questions

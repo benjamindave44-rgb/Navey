@@ -12,7 +12,7 @@ import { MobileMenu } from "@/components/MobileMenu";
 export function Header() {
   return (
     <header className="sticky top-0 z-50 flex h-[68px] items-center justify-between border-b border-black/5 bg-navey-yellow px-4 md:h-auto md:px-12 md:py-4">
-      <Link href="/" className="flex items-center gap-2 md:gap-4">
+      <Link href="/" prefetch={false} className="flex items-center gap-2 md:gap-4">
         <Image
           src="/navey-icon.png"
           alt="Navey"
@@ -26,25 +26,25 @@ export function Header() {
         </span>
       </Link>
       <nav className="hidden items-center gap-9 text-sm font-semibold md:flex">
-        <Link href="/explore" className="hover:opacity-60">
+        <Link href="/explore" prefetch={false} className="hover:opacity-60">
           Explore
         </Link>
-        <Link href="/collections" className="hover:opacity-60">
+        <Link href="/collections" prefetch={false} className="hover:opacity-60">
           Collections
         </Link>
-        <Link href="/explore/map" className="hover:opacity-60">
+        <Link href="/explore/map" prefetch={false} className="hover:opacity-60">
           Map
         </Link>
-        <Link href="/community" className="hover:opacity-60">
+        <Link href="/community" prefetch={false} className="hover:opacity-60">
           Community
         </Link>
-        <Link href="/leaderboard" className="hover:opacity-60">
+        <Link href="/leaderboard" prefetch={false} className="hover:opacity-60">
           Leaderboard
         </Link>
       </nav>
       <div className="flex items-center gap-3">
         <Link
-          href="/profile"
+          href="/profile" prefetch={false}
           aria-label="Saved places"
           className="hidden h-10 w-10 items-center justify-center rounded-full bg-white/70 text-lg hover:bg-white md:flex"
         >
