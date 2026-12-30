@@ -9,9 +9,16 @@ const PAGE_SIZE = 8;
 export function PaginatedSpotGrid({
   spots,
   savedSpotIds = [],
+  distances = null,
 }: {
   spots: SpotWithTags[];
   savedSpotIds?: string[];
+  /**
+   * How far each spot is from the visitor, in km, when Explore is sorting by
+   * distance. Null the rest of the time, which is most of the time -- a card
+   * that shows a distance nobody asked for is noise.
+   */
+  distances?: ReadonlyMap<string, number | null> | null;
 }) {
   const saved = new Set(savedSpotIds);
   const [visible, setVisible] = useState(PAGE_SIZE);
@@ -26,6 +33,7 @@ export function PaginatedSpotGrid({
             spot={spot}
             showSaveButton
             saved={saved.has(spot.id)}
+            distanceKm={distances?.get(spot.id) ?? null}
           />
         ))}
       </div>

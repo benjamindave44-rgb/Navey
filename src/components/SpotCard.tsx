@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { categoryLabel } from "@/lib/categories";
+import { formatDistance } from "@/lib/spot-filter";
 import { OpenBadge } from "@/components/OpenBadge";
 import Link from "next/link";
 import type { SpotWithTags } from "@/lib/queries";
@@ -15,6 +16,7 @@ export function SpotCard({
   saved = false,
   rank,
   showDescription = false,
+  distanceKm = null,
 }: {
   spot: SpotWithTags;
   trending?: boolean;
@@ -22,6 +24,11 @@ export function SpotCard({
   saved?: boolean;
   rank?: number;
   showDescription?: boolean;
+  /**
+   * Shown only when Explore is sorting by distance. Without it the order looks
+   * arbitrary -- somebody needs to see why this cafe came before that one.
+   */
+  distanceKm?: number | null;
 }) {
   const amenitySummary = cardAmenitySummary(spot.amenities);
 
@@ -104,6 +111,12 @@ export function SpotCard({
         <p className="text-xs text-navey-ink/70 sm:text-sm">
           {spot.city}
           {spot.price_range ? ` · ${spot.price_range}` : ""}
+          {distanceKm !== null && (
+            <span className="font-bold text-navey-ink">
+              {" · "}
+              {formatDistance(distanceKm)}
+            </span>
+          )}
         </p>
         <p className="text-[10px] uppercase tracking-wide text-navey-ink/50 sm:text-xs">
           {categoryLabel(spot.category)}

@@ -29,6 +29,14 @@ export type SpotWithTags = {
   /** Carried so the neighbourhood filter can be applied in the browser. */
   district: string | null;
   province: string | null;
+  /**
+   * Carried so Explore can sort by how far away a place is, worked out in the
+   * browser against the visitor's own position. Every approved listing has a
+   * pin, but the columns are nullable, so anything without one sorts last
+   * rather than being dropped.
+   */
+  lat: number | null;
+  lng: number | null;
   hidden_gem: boolean;
   description: string | null;
   saveCount: number;
@@ -103,7 +111,7 @@ type SupabaseLike = SupabaseClient<Database>;
  *  site, which is how two of them can quietly drift apart and one grid starts
  *  rendering without hours or tags. */
 const SPOT_CARD_SELECT =
-  "id, name, category, price_range, city, district, province, hidden_gem, description, save_count, created_at, wifi, power_outlets, has_aircon, spot_tags(tags(label, tag_group, sort_order)), spot_photos(url, kind), spot_hours(day_of_week, open_time, close_time, is_closed, is_24_hours)";
+  "id, name, category, price_range, city, district, province, lat, lng, hidden_gem, description, save_count, created_at, wifi, power_outlets, has_aircon, spot_tags(tags(label, tag_group, sort_order)), spot_photos(url, kind), spot_hours(day_of_week, open_time, close_time, is_closed, is_24_hours)";
 
 /** The shape SPOT_CARD_SELECT comes back as. Written out so the mapper below
  *  can be shared without each caller having to name its own row type. */
@@ -115,6 +123,8 @@ type SpotCardRow = {
   city: string;
   district: string | null;
   province: string | null;
+  lat: number | null;
+  lng: number | null;
   hidden_gem: boolean;
   description: string | null;
   save_count: number;
@@ -145,6 +155,8 @@ function toSpotCard(row: SpotCardRow, now: Date): SpotWithTags {
     city: row.city,
     district: row.district,
     province: row.province,
+    lat: row.lat,
+    lng: row.lng,
     hidden_gem: row.hidden_gem,
     description: row.description,
     saveCount: row.save_count,
