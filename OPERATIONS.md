@@ -301,6 +301,35 @@ Neither watches the meters directly. Reading Vercel's usage programmatically
 needs a token, and whether the figures are exposed on the free plan at all
 could not be confirmed -- so it was not built on a guess.
 
+## Sorting by distance
+
+Explore can order the list by how far away a place is. Worth knowing how it is
+put together, because the obvious implementations are all worse:
+
+- **The position is never asked for on arrival.** It is requested when
+  somebody chooses "Nearest to me", from the change handler on the sort
+  control -- so the browser's prompt follows a gesture, which browsers
+  increasingly require, and the person can see why it is being asked.
+- **It is worked out in the browser**, from `lat`/`lng` carried on every card.
+  No request, no server time, nothing metered. The alternative, a SQL
+  `order by` against a position, would have made Explore render per visitor
+  again and undone the fix that got the site back.
+- **Every outcome says something.** Asking, denied, unavailable and
+  not-yet-asked each print a line. A list silently not sorted the way it was
+  asked to be is worse than one that explains itself.
+- **The distance is shown on the card.** Without it the order looks arbitrary.
+- **A listing with no pin sorts last rather than vanishing.** All 82 have one
+  today, but the columns are nullable.
+- **Great-circle distance, not flat coordinates.** A degree of longitude in
+  Manila is about 107 km against 111 km for latitude; treating them as equal
+  looks fine and puts the third-nearest place first. There is a test for
+  exactly that.
+
+`scripts/spot-filter.test.mts` covers it against real coordinates (Makati,
+BGC, Cebu). What those tests do *not* cover is the rendered order on a real
+page, because the sandbox has no database -- that is worth a look on a real
+phone once the site is back.
+
 ## CDN Requests — the allowance nothing else protects
 
 Caching fixed server time, but a cached page served from the edge still counts

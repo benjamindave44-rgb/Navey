@@ -7,6 +7,8 @@
  * The rules under test are the ones in getApprovedSpots (src/lib/queries.ts).
  */
 import {
+  distanceKm,
+  formatDistance,
   filterSpots,
   filtersFromQuery,
   hasActiveFilters,
@@ -58,6 +60,8 @@ function spot(overrides: Partial<SpotWithTags> = {}): SpotWithTags {
     price_range: "PP",
     city: "Makati",
     district: "Poblacion",
+    lat: 14.5547,
+    lng: 121.0244,
     province: "Metro Manila",
     hidden_gem: false,
     description: "A quiet corner with good light.",
@@ -227,6 +231,55 @@ check(
   "an empty query reads as no filters",
   JSON.stringify(filtersFromQuery(new URLSearchParams(""))) === JSON.stringify(NO_FILTERS)
 );
+
+// --- distance -------------------------------------------------------------
+
+// Real coordinates, so the numbers mean something. Makati City Hall to BGC
+// is about 4 km on the ground; Makati to Cebu is about 570 km.
+const MAKATI = { lat: 14.5547, lng: 121.0244 };
+const BGC = { lat: 14.5509, lng: 121.0513 };
+const CEBU = { lat: 10.3157, lng: 123.8854 };
+
+const makatiToBgc = distanceKm(MAKATI, BGC);
+const makatiToCebu = distanceKm(MAKATI, CEBU);
+
+check("distance to the same point is zero", distanceKm(MAKATI, MAKATI) === 0);
+check("Makati to BGC is a few km", makatiToBgc > 2 && makatiToBgc < 5);
+check("Makati to Cebu is several hundred km", makatiToCebu > 500 && makatiToCebu < 650);
+check("distance is the same both ways", Math.abs(distanceKm(BGC, MAKATI) - makatiToBgc) < 1e-9);
+check(
+  "longitude is not treated as flat",
+  // A degree of longitude in Manila is ~107 km, not the ~111 km of latitude.
+  // A naive sqrt(dLat^2 + dLng^2) * 111 would make these two equal.
+  Math.abs(
+    distanceKm({ lat: 14.5, lng: 121 }, { lat: 14.5, lng: 122 }) -
+      distanceKm({ lat: 14.5, lng: 121 }, { lat: 15.5, lng: 121 })
+  ) > 3
+);
+
+check("metres under a kilometre", formatDistance(0.35) === "350 m");
+check("one decimal under ten km", formatDistance(4.26) === "4.3 km");
+check("whole km beyond ten", formatDistance(573.4) === "573 km");
+
+const spread = [
+  spot({ id: "far", name: "Cebu", lat: CEBU.lat, lng: CEBU.lng }),
+  spot({ id: "near", name: "BGC", lat: BGC.lat, lng: BGC.lng }),
+  spot({ id: "nopin", name: "No pin", lat: null, lng: null }),
+];
+
+const nearest = filterSpots(spread, withFilters({ sort: "nearest" }), MONDAY_10AM, MAKATI);
+check("nearest puts the closest first", nearest[0].name === "BGC");
+check("nearest puts the far one next", nearest[1].name === "Cebu");
+check("a listing with no pin sorts last, not out", nearest[2].name === "No pin" && nearest.length === 3);
+check(
+  "nearest without a shared position falls back rather than inventing an order",
+  filterSpots(spread, withFilters({ sort: "nearest" }), MONDAY_10AM, null).length === 3
+);
+check(
+  "nearest still respects the filters",
+  filterSpots(spread, withFilters({ sort: "nearest", search: "BGC" }), MONDAY_10AM, MAKATI).length === 1
+);
+check("nearest survives the URL round trip", filtersFromQuery(new URLSearchParams("sort=nearest")).sort === "nearest");
 
 console.log("");
 if (failures > 0) {

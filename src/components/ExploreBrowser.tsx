@@ -10,9 +10,12 @@ import {
   filtersFromQuery,
   hasActiveFilters,
   queryFromFilters,
+  spotDistanceKm,
   type ExploreFilters,
+  type ExploreSort,
+  type Origin,
 } from "@/lib/spot-filter";
-import type { SpotSort, SpotWithTags } from "@/lib/queries";
+import type { SpotWithTags } from "@/lib/queries";
 
 /**
  * Explore's filtering, moved off the server.
@@ -35,11 +38,23 @@ const PRICE_OPTIONS = [
   { value: "PPP", label: "₱₱₱ Splurge" },
 ];
 
-const SORT_OPTIONS: { value: SpotSort; label: string }[] = [
+const SORT_OPTIONS: { value: ExploreSort; label: string }[] = [
   { value: "recommended", label: "Recommended" },
   { value: "newest", label: "Newest" },
   { value: "most_saved", label: "Most Saved" },
+  { value: "nearest", label: "Nearest to me" },
 ];
+
+/**
+ * Whether the visitor has shared where they are.
+ *
+ * "idle" is the ordinary state and the one that matters: the position is
+ * never asked for on arrival. A page that demands your location before it
+ * will show you anything is one people close. It is requested when somebody
+ * chooses "Nearest to me", which is both a clear reason and the user gesture
+ * browsers increasingly want before they will even show the prompt.
+ */
+type GeoState = "idle" | "asking" | "ready" | "denied" | "unavailable";
 
 export type ExploreTag = { id: number; label: string; icon?: string | null };
 export type ExploreArea = { citySlug: string; districtSlug: string; district: string };
@@ -72,10 +87,51 @@ export function ExploreBrowser({
    */
   const [now] = useState(() => new Date());
 
+  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [geo, setGeo] = useState<GeoState>("idle");
+
+  /**
+   * Called from the sort control, never from an effect -- so the browser's
+   * permission prompt always follows something the person just did.
+   */
+  function askWhereTheyAre() {
+    if (origin || geo === "asking") return;
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setGeo("unavailable");
+      return;
+    }
+    setGeo("asking");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setOrigin({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        });
+        setGeo("ready");
+      },
+      (error) => {
+        // PERMISSION_DENIED is a decision; anything else is a failure, and the
+        // two deserve different words.
+        setGeo(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable");
+      },
+      // A rough position is plenty for ordering a list, and asking for a
+      // precise one costs battery and seconds.
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+    );
+  }
+
   const visible = useMemo(
-    () => filterSpots(spots, filters, now),
-    [spots, filters, now]
+    () => filterSpots(spots, filters, now, origin),
+    [spots, filters, now, origin]
   );
+
+  /** Only computed when it will be shown, which is only when sorting by it. */
+  const distances = useMemo(() => {
+    if (filters.sort !== "nearest" || !origin) return null;
+    return new Map(
+      visible.map((spot) => [spot.id, spotDistanceKm(spot, origin)] as const)
+    );
+  }, [visible, filters.sort, origin]);
 
   const active = hasActiveFilters(filters);
 
@@ -96,6 +152,41 @@ export function ExploreBrowser({
         {visible.length} spot{visible.length === 1 ? "" : "s"} found
       </p>
 
+      {/* Says what is happening with the position, including the cases where
+          nothing is: a list silently not sorted the way it was asked to be is
+          worse than one that says why. Only ever shown when it was asked for. */}
+      {filters.sort === "nearest" && geo !== "ready" && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 bg-navey-band px-4 py-3 text-sm">
+          {geo === "asking" && <span>Finding where you are…</span>}
+          {geo === "idle" && (
+            <>
+              <span className="text-navey-ink/75">
+                Share your location to sort by what is closest.
+              </span>
+              <button
+                type="button"
+                onClick={askWhereTheyAre}
+                className="bg-navey-ink px-4 py-1.5 text-xs font-bold text-navey-yellow"
+              >
+                Use my location
+              </button>
+            </>
+          )}
+          {geo === "denied" && (
+            <span className="text-navey-ink/75">
+              Location is off for this site, so these are in the usual order.
+              Turn it on in your browser settings to sort by distance.
+            </span>
+          )}
+          {geo === "unavailable" && (
+            <span className="text-navey-ink/75">
+              Your location could not be found, so these are in the usual
+              order.
+            </span>
+          )}
+        </div>
+      )}
+
       <form
         className="mt-6 flex flex-wrap items-center gap-3"
         onSubmit={(event) => {
@@ -107,7 +198,7 @@ export function ExploreBrowser({
             city: String(data.get("city") ?? ""),
             district: String(data.get("area") ?? ""),
             price: String(data.get("price") ?? ""),
-            sort: (String(data.get("sort") ?? "recommended") as SpotSort) ?? "recommended",
+            sort: String(data.get("sort") ?? "recommended") as ExploreSort,
           });
         }}
       >
@@ -185,10 +276,19 @@ export function ExploreBrowser({
             </option>
           ))}
         </select>
+        {/* Applies on change rather than waiting for Search. Reordering a list
+            is not a query you compose; and "Nearest to me" has to ask for the
+            position at the moment it is chosen, while the browser still counts
+            it as something the person just did. */}
         <select
           name="sort"
           key={`sort-${filters.sort}`}
           defaultValue={filters.sort}
+          onChange={(event) => {
+            const next = event.target.value as ExploreSort;
+            if (next === "nearest") askWhereTheyAre();
+            go({ sort: next });
+          }}
           className="rounded-full bg-white px-4 py-2 text-base sm:text-sm shadow-[0_8px_24px_rgba(20,18,11,0.08)]"
         >
           {SORT_OPTIONS.map((option) => (
@@ -339,7 +439,7 @@ export function ExploreBrowser({
         </div>
       ) : (
         <div className="mt-8">
-          <PaginatedSpotGrid spots={visible} />
+          <PaginatedSpotGrid spots={visible} distances={distances} />
         </div>
       )}
     </>

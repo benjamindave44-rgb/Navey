@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Sora, Manrope } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { GuestSaveImporter } from "@/components/GuestSaveImporter";
+import { KeepSavesPrompt } from "@/components/KeepSavesPrompt";
 import "./globals.css";
 
 const sora = Sora({
@@ -89,6 +90,10 @@ export default function RootLayout({
         {children}
         {/* Carries anything saved before signing up into the new account. */}
         <GuestSaveImporter />
+        {/* The other half of that: once somebody has a list worth keeping, it
+            offers to keep it. Renders nothing for anybody signed in, anybody
+            with fewer than three saves, or anybody who has waved it away. */}
+        <KeepSavesPrompt />
         {/*
           Visitor counts.
           Worth writing down what this costs, given the year this project has
